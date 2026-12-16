@@ -1,0 +1,8 @@
+{
+  "about": "Models that passed the Skyfall benchmark (item 395). skyfall models marks them 'tested with Skyfall'. Add an id only after it passes the benchmark.",
+  "updated": "2026-12-15",
+  "models": {
+    "openrouter": [],
+    "vercel": []
+  }
+}
