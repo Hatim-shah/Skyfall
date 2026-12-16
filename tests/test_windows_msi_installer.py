@@ -3,8 +3,7 @@
 The v0.2.0 MSI had no setup screens and no Start menu entry: it copied files
 to Program Files and added bin\\ to PATH, so to a new user it looked like
 nothing happened. The installer now shows the license, its progress and a
-last page that names the install folder; a Start menu entry starts the brain
-and asks for tasks through a cmd launcher (no new program); and Apps and
+last page that names the install folder; the Start menu entry opens the WPF panel; and Apps and
 features lists Skyfall. The CI and release msi jobs install the built MSI,
 check all of that and remove it (check-msi.ps1). These tests read the files;
 the MSI is built and installed on Windows in CI.
@@ -45,7 +44,7 @@ def test_a_start_menu_entry_runs_the_launcher():
     assert len(menu) == 1
     (comp,) = menu[0].findall(f"{W}Component")
     (link,) = comp.findall(f"{W}Shortcut")
-    assert link.get("Name") == "Skyfall" and link.get("Target") == "[INSTALLFOLDER]skyfall.cmd"
+    assert link.get("Name") == "Skyfall" and link.get("Target") == "[INSTALLFOLDER]Skyfall.exe"
     assert link.get("WorkingDirectory") == "INSTALLFOLDER"
     key = comp.find(f"{W}RegistryValue")
     assert key.get("KeyPath") == "yes" and key.get("Root") == "HKCU"  # ICE43
@@ -158,8 +157,10 @@ def test_the_build_pins_the_ui_extension_and_passes_the_license():
     assert "{\\rtf1\\ansi" in SCRIPT and ".Replace('{', '\\{').Replace('}', '\\}')" in SCRIPT
 
 
-def test_no_new_program_ships_for_the_start_menu():
-    # The only program the build copies in is the client; cmd.exe runs the launchers.
+def test_build_includes_panel_and_preserves_terminal_launchers():
+    assert r'..\desktop\build.ps1' in SCRIPT
+    assert '$Want = Join-Path $InstallDir "Skyfall.exe"' in CHECK
+    assert (PKG.parent / "desktop" / "Panel.xaml").exists()
     copied = re.findall(r"Copy-Item -LiteralPath \(Join-Path [^)]*\"([^\"]+\.exe)\"\)", SCRIPT)
     assert copied == ["clients\\target\\release\\skyfall-windows.exe"]
     assert 'foreach ($Launcher in @("skyfall.cmd", "skyfall-brain.cmd", "bin\\skyfall-brain.cmd"))' in SCRIPT
@@ -220,7 +221,7 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     # A typed task stays text: delayed expansion, quotes dropped, one argument.
     assert "setlocal EnableDelayedExpansion" in body and 'set "TASK=!TASK:"=!"' in body
     assert '"!CLIENT!" --text "!TASK!"' in body
-    assert "--mode" not in body, "the Start menu entry runs in the client's default mode, dry-run"
+    assert "--mode" not in body, "the optional terminal launcher runs in the client's default mode, dry-run"
 
 
 def test_ci_and_release_install_check_and_remove_the_msi():

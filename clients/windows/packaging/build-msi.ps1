@@ -33,7 +33,7 @@ param(
   [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $PythonSha256 = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38",
   # A full Python of the same major.minor that runs pip (CI: actions/setup-python).
   [string] $HostPython = "python",
-  [string] $Version = "0.2.0",
+  [string] $Version = "0.2.1",
   [string] $WixVersion = "5.0.2"
 )
 
@@ -61,6 +61,8 @@ try {
   $env:CARGO_ENCODED_RUSTFLAGS = $PreviousRustFlags
 }
 Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\skyfall-windows.exe") -Destination (Join-Path $Stage "bin")
+
+& (Join-Path $Here "..\desktop\build.ps1") -Destination $Stage
 
 Write-Host "2/4 python.org embeddable Python $PythonVersion, checked and signed"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/python-$PythonVersion-embed-amd64.zip"
@@ -227,10 +229,9 @@ if ($LASTEXITCODE -ne 0) { throw "the bundled brain does not import" }
 # What mcp needs of the pruned pywin32 (Job Objects for stdio child processes).
 & $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('pywin32 ok')"
 if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
-# The launchers: skyfall.cmd (the Start menu entry) starts the brain through
+# The launchers: skyfall.cmd (the optional terminal launcher) starts the brain through
 # skyfall-brain.cmd and asks for tasks; bin\skyfall-brain.cmd runs that one
-# from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no
-# new program ships. Written with CRLF line ends: cmd can miss a `goto` label
+# from PATH, which holds only bin\ (public #1105). Written with CRLF line ends: cmd can miss a `goto` label
 # in a file with LF only, whatever the checkout's line ends are.
 function Test-Ascii([string] $Text) { -not @($Text.ToCharArray() | Where-Object { [int] $_ -gt 127 }) }
 foreach ($Launcher in @("skyfall.cmd", "skyfall-brain.cmd", "bin\skyfall-brain.cmd")) {

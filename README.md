@@ -3,9 +3,13 @@
 </p>
 <h1 align="center">Skyfall</h1>
 
-Skyfall is a macOS menu bar app that lets you control your computer by voice. Hold **Control + Space** and say “next tab” or “scroll down”. Skyfall handles simple commands locally and uses your chosen model for tasks that need screen context.
+Skyfall lets you control your computer by voice or text. On macOS, hold **Control + Space** and say “next tab” or “scroll down”. Skyfall handles simple commands locally and uses your chosen model for tasks that need screen context.
 
-## Quick start
+## Windows preview
+
+Launch **Skyfall** from Start. Type **open Chrome** and press Enter, or press **Ctrl + Space** to dictate. Local app launches work without a key. For screen tasks, choose a target app and configure a model in Settings. [Windows setup and controls](clients/windows/README.md)
+
+## macOS quick start
 
 You’ll need an Apple silicon Mac running macOS 14 or later, the Xcode Command Line Tools (`xcode-select --install`), and Python 3.11+ or [uv](https://docs.astral.sh/uv/). Windows and Linux clients are in preview.
 
@@ -18,7 +22,7 @@ open app/build/Skyfall.app
 
 Choose **Demo** during setup to try a scripted dry run without an API key or network connection. To try it from the terminal, run `make demo`. For setup problems, run `make doctor`.
 
-## Using Skyfall
+## Using Skyfall on macOS
 
 - **Dry-run** previews actions without clicking or typing.
 - **Guide** points out what to do while you perform the steps.

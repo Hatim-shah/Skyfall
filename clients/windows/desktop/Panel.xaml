@@ -1,0 +1,111 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ Title="Skyfall" Width="438" SizeToContent="Height" WindowStyle="None" AllowsTransparency="True"
+ Background="Transparent" ResizeMode="NoResize" Topmost="True" FontFamily="Segoe UI" FontSize="15"
+ Foreground="#F4F6FA" WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#EDF4FF"/>
+   <Setter Property="Padding" Value="10,6"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Name="Tile" CornerRadius="9" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#38465B"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Tile" Property="Opacity" Value=".42"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+ </Window.Resources>
+ <Border Background="#1D2027" CornerRadius="21" BorderBrush="#424853" BorderThickness="1" Padding="16">
+  <StackPanel>
+   <DockPanel Name="Header" Background="Transparent" Margin="0,0,0,13">
+    <Image Name="Logo" Width="26" Height="26"/>
+    <TextBlock FontWeight="SemiBold" FontSize="18" Margin="9,0" VerticalAlignment="Center">Skyfall</TextBlock>
+    <Button Name="HidePanel" DockPanel.Dock="Right" ToolTip="Hide in system tray" Content="—"/>
+    <Button Name="Settings" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" ToolTip="Model settings"/>
+    <TextBlock Name="Status" Foreground="#8BCEFF" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,6,0">●  Ready</TextBlock>
+   </DockPanel>
+   <StackPanel Name="Options" Visibility="Collapsed" Margin="0,0,0,14">
+    <TextBlock Margin="0,0,0,5">Planner model</TextBlock>
+    <TextBox Name="Model" Text="openrouter:google/gemini-3.1-flash-lite" Padding="6"/>
+    <TextBlock Margin="0,9,0,5">API key · held in memory until you quit</TextBlock>
+    <PasswordBox Name="Secret" Padding="6"/>
+    <TextBlock Foreground="#AFB9CA" FontSize="13" Margin="0,8">Use openai:, gemini:, anthropic:, openrouter: or ollama: followed by a model ID. Leave the key blank to use your environment.</TextBlock>
+    <Button Name="Quit" HorizontalAlignment="Right" Background="#353B47" Content="Quit Skyfall"/>
+   </StackPanel>
+   <Border CornerRadius="13" Background="#12151B" BorderBrush="#343A46" BorderThickness="1" Padding="6">
+    <DockPanel>
+     <Button Name="Mic" Content="&#xE720;" FontFamily="Segoe MDL2 Assets" FontSize="18" Background="#164B78" ToolTip="Dictate locally (Ctrl + Space)"/>
+     <Button Name="Send" DockPanel.Dock="Right" Content="↑" FontSize="19" Background="#246DCF" Width="36" ToolTip="Run (Enter)"/>
+     <Grid Margin="10,0">
+      <TextBlock Name="Hint" Foreground="#979FAB" VerticalAlignment="Center" IsHitTestVisible="False">Ask Skyfall to do something</TextBlock>
+      <TextBox Name="Prompt" Foreground="White" CaretBrush="White" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" MaxLength="1600"/>
+     </Grid>
+    </DockPanel>
+   </Border>
+   <Border Margin="0,13,0,8" Background="#12151B" CornerRadius="11" Padding="3">
+    <UniformGrid Name="Modes" Rows="1">
+     <Button Name="Preview" Content="Dry-run"/><Button Name="Live" Content="Background"/><Button Name="Guide" Content="Guide"/>
+    </UniformGrid>
+   </Border>
+   <TextBlock Name="Detail" FontSize="13" Foreground="#B6BECD"/>
+   <DockPanel Margin="0,10,0,0">
+    <TextBlock Foreground="#A4B3C7" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0">Target app</TextBlock>
+    <ComboBox Name="Target" FontSize="13" Padding="7,4" ToolTip="Choose a visible app for screen tasks" Foreground="#D4DEED">
+     <ComboBox.Template>
+      <ControlTemplate TargetType="ComboBox">
+       <Grid>
+        <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+         <ToggleButton.Template>
+          <ControlTemplate TargetType="ToggleButton">
+           <Border Background="#15191F" BorderThickness="1" BorderBrush="#364050" CornerRadius="8" Padding="9,5">
+            <DockPanel>
+             <TextBlock DockPanel.Dock="Right" Foreground="#84C7FF">⌄</TextBlock>
+             <TextBlock Foreground="#CCD9EB" Text="{Binding SelectedItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+            </DockPanel>
+           </Border>
+          </ControlTemplate>
+         </ToggleButton.Template>
+        </ToggleButton>
+        <Popup Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}">
+         <Border Background="#222832" MinWidth="252" Padding="5" CornerRadius="8">
+          <ScrollViewer MaxHeight="200"><ItemsPresenter/></ScrollViewer>
+         </Border>
+        </Popup>
+       </Grid>
+      </ControlTemplate>
+     </ComboBox.Template>
+     <ComboBox.ItemContainerStyle>
+      <Style TargetType="ComboBoxItem">
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+        <Border Name="Item" Background="Transparent" Padding="8,5" CornerRadius="5">
+         <ContentPresenter TextElement.Foreground="#EDF4FF"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#30527A"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+     </ComboBox.ItemContainerStyle>
+    </ComboBox>
+   </DockPanel>
+   <Border BorderThickness="0,1,0,0" BorderBrush="#353942" Margin="0,15,0,10" Padding="0,12,0,0">
+    <DockPanel>
+     <TextBlock Foreground="#9CA8B9" VerticalAlignment="Center">Now</TextBlock>
+     <Button Name="Stop" DockPanel.Dock="Right" Visibility="Collapsed" Background="#56313F" Content="■  Stop"/>
+     <TextBlock Name="Clock" TextAlignment="Right" Margin="0,0,9,0" VerticalAlignment="Center" Foreground="#98A5B9"/>
+    </DockPanel>
+   </Border>
+   <Border Background="#13161C" CornerRadius="13" Padding="14">
+    <StackPanel>
+     <TextBlock Name="TaskTitle" FontSize="16" FontWeight="SemiBold" MaxHeight="48">What can I help with?</TextBlock>
+     <ScrollViewer Name="Scroll" MaxHeight="145" VerticalScrollBarVisibility="Auto">
+      <TextBlock Name="Steps" Margin="0,7,0,0" Foreground="#C2CDDC" LineHeight="22">Try “open Chrome” or “open Notepad”.&#10;Press Ctrl + Space to dictate a request.</TextBlock>
+     </ScrollViewer>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+ </Border>
+</Window>

@@ -1,5 +1,15 @@
 # Skyfall for Windows
 
+## Desktop panel
+
+Open **Skyfall** from Start, type “open Chrome” and press Enter. Background mode opens Chrome, Edge, Notepad, Calculator, Paint and File Explorer locally. Dry-run previews the launch. Guide gives keyboard instructions. Click the microphone or press Ctrl + Space for a single request using Windows speech recognition. High-confidence transcripts run automatically.
+
+For screen tasks, select a visible app under **Target app** and choose a provider and model in Settings. Use an environment key or enter one for this session. Approve sharing the selected app’s windows and accessibility text before each task. Background can click and type inside that app. The client refuses operations requiring additional confirmation. Press Esc twice to stop a running screen task. Use the tray icon to reopen the panel or quit.
+
+The panel uses .NET Framework 4.8, WPF and System.Speech. Build it with the MSI script. To test the layout, compile with `desktop/build.ps1 -Destination <existing-test-directory> -TestPanel` and run that test executable with an output PNG path. Add `--launch-chrome` to exercise the actual Chrome launch.
+
+## Terminal client
+
 The Windows client: the shared Rust core (`../core`) plus real Windows
 backends. One binary, `skyfall-windows`, talks to the brain over the loopback
 WebSocket like the macOS app does.
@@ -112,7 +122,7 @@ above are fully tested on macOS.
 the release client in `bin\` (added to PATH), the python.org Windows
 embeddable Python in `brain\python\` (version and SHA-256 pinned in the
 script), the brain and its dependencies next to it, `skyfall-brain.cmd`
-to start it on loopback, and `skyfall.cmd`, the Start menu entry. Only
+to start it on loopback, and the optional `skyfall.cmd` terminal launcher. Only
 `bin\` goes on PATH, so `bin\skyfall-brain.cmd` runs the brain launcher one
 folder up: `skyfall-brain.cmd` (arguments pass through, e.g. `--port 8799`)
 and `skyfall-windows` both work by name in a new terminal (public #1105).
@@ -127,22 +137,16 @@ and `skyfall-windows` both work by name in a new terminal (public #1105).
   it closes. If the brain exits before it listens, never listens, or dies
   during the run, the error ends with the brain's own output, one `brain:`
   line each. A brain that already listens is used as is. `--fake` never
-  starts one (it is the Start menu entry's check), and a client outside an
+  starts one (it is the terminal launcher's check), and a client outside an
   install adds how to start a brain to "cannot reach the brain".
 
 - **What a user sees.** The installer shows the license, its progress and a
   last page that says where Skyfall was installed and that it is in the
   Start menu (WiX's UI extension, pinned to the WiX version). The Start menu
-  entry "Skyfall" (all users) runs `skyfall.cmd`. It first says that the
-  Windows preview plans each task and shows what it would do, and does not
-  click or type yet. It starts the brain in its own minimized window through
-  `skyfall-brain.cmd`, unless a brain already answers. It waits up to a
-  minute for the connection check to pass (`skyfall-windows --fake` with no
-  task: fake backends, so the check installs no input hooks and captures no
-  screen), then asks for tasks and runs each one with `skyfall-windows` in
-  dry-run. `cmd.exe` runs both launchers, so no new program ships for them;
-  the build writes them with CRLF line ends. Apps and features lists Skyfall
-  with links to the project and its issues, and removes it.
+  entry opens the native Skyfall.exe panel. The optional terminal launcher
+  remains in dry-run mode. Apps and features lists Skyfall with links to
+  the project and its issues.
+
 - **Install check.** The `msi` CI job and the release job run
   `packaging/check-msi.ps1` on the runner after the build. It installs the
   MSI silently and checks the Apps and features entry (name, version,

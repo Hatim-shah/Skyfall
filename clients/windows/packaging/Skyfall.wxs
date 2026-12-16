@@ -4,8 +4,7 @@
   Toolset 5 and its UI extension, built by build-msi.ps1, which stages the
   files and passes the three variables below.
   Per-machine install into Program Files; bin\ goes on PATH. A Start menu
-  entry "Skyfall" runs skyfall.cmd, which starts the brain and asks for
-  tasks. The installer shows the license, progress, and a last page that says
+  entry "Skyfall" opens the desktop panel. The installer shows the license, progress, and a last page that says
   where Skyfall went and how to start it. Apps and features lists it.
 
   Built on the public msi job, which also installs it, checks the Start menu
@@ -35,7 +34,7 @@
       <Directory Id="INSTALLFOLDER" Name="Skyfall" />
     </StandardDirectory>
 
-    <!-- Everything build-msi.ps1 staged: bin\, brain\, skyfall.cmd, skyfall-brain.cmd, LICENSE.txt. -->
+    <!-- Everything build-msi.ps1 staged: bin\, brain\, Skyfall.exe, skyfall.cmd, skyfall-brain.cmd, LICENSE.txt. -->
     <ComponentGroup Id="Staged" Directory="INSTALLFOLDER">
       <Files Include="$(var.StageDir)\**" />
     </ComponentGroup>
@@ -45,16 +44,15 @@
     </Component>
 
     <!-- The Start menu entry, for all users (ProgramMenuFolder is the common
-         Start menu in a per-machine install). cmd.exe runs the launcher, so
-         no new program ships for it. A shortcut's component needs a registry
+         Start menu in a per-machine install). A shortcut's component needs a registry
          key path under HKCU (ICE43), as in WiX's own Start menu example. -->
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuEntry" Guid="3F6C1B7A-9D2E-4E51-A8C4-6B0F2D9E7C13">
         <Shortcut Id="SkyfallStart"
                   Name="Skyfall"
-                  Description="Start the Skyfall brain and give it tasks"
+                  Description="Open the Skyfall voice and task panel"
                   Icon="Skyfall.ico"
-                  Target="[INSTALLFOLDER]skyfall.cmd"
+                  Target="[INSTALLFOLDER]Skyfall.exe"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Skyfall" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
       </Component>
