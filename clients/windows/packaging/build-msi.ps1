@@ -52,13 +52,13 @@ Write-Host "1/4 client (release)"
 # No build-machine paths in the binary: panic locations name the checkout
 # and the cargo registry (which holds the user name); map both to neutral names.
 $CargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME ".cargo" }
-$PreviousRustFlags = $env:RUSTFLAGS
+$PreviousRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
 try {
-  $env:RUSTFLAGS = "--remap-path-prefix=$Root=skyfall --remap-path-prefix=$CargoHome=cargo"
+  $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$Root=skyfall$([char]31)--remap-path-prefix=$CargoHome=cargo"
   cargo build --locked --release --manifest-path (Join-Path $Root "clients\Cargo.toml") -p skyfall-windows --bin skyfall-windows
   if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally {
-  $env:RUSTFLAGS = $PreviousRustFlags
+  $env:CARGO_ENCODED_RUSTFLAGS = $PreviousRustFlags
 }
 Copy-Item -LiteralPath (Join-Path $Root "clients\target\release\skyfall-windows.exe") -Destination (Join-Path $Stage "bin")
 
