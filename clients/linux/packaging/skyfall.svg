@@ -1,4 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="56" fill="#1d4ed8"/>
-  <path d="M128 52 L176 140 L140 132 L128 204 L116 132 L80 140 Z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>Skyfall</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#1647e4"/><stop offset=".58" stop-color="#249fff"/><stop offset="1" stop-color="#a2ebff"/>
+    </linearGradient>
+    <linearGradient id="mist" x2=".2" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#a2d6ff"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="12" y="12" width="232" height="232" rx="54"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#sky)" d="M0 0H256V256H0Z"/>
+    <path fill="#fff" opacity=".42" d="M0 92Q40 80 54 126Q89 119 101 161L141 177Q150 126 187 130Q197 76 256 70V256H0Z"/>
+    <path fill="url(#mist)" d="M0 116Q37 110 44 151Q83 138 96 180Q134 177 142 220L160 185Q163 145 205 146Q218 110 256 115V256H0Z"/>
+    <path fill="url(#mist)" d="M0 177Q43 160 64 203Q110 188 129 230Q146 200 176 204Q191 163 229 177L256 162V256H0Z"/>
+    <path fill="#1049cc" opacity=".55" d="M77 65L184 133L139 141L116 181Z" stroke="#1049cc" stroke-width="12" stroke-linejoin="round"/>
+    <path fill="white" stroke="white" stroke-width="11" stroke-linejoin="round" d="M75 55L182 123L137 131L114 171Z"/>
+  </g>
 </svg>
