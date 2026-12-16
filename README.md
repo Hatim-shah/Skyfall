@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/Resources/Skyfall.png" width="144" alt="Skyfall logo">
+  <img src="clients/linux/packaging/skyfall.svg" width="160" height="160" alt="Skyfall blue cloud and cursor">
 </p>
 <h1 align="center">Skyfall</h1>
 
