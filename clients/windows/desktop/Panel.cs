@@ -33,7 +33,8 @@ class PanelApp {
         ResizeMode=ResizeMode.NoResize, SizeToContent=SizeToContent.WidthAndHeight };
     readonly TextBlock badge = new TextBlock { Foreground=Brushes.White, Margin=new Thickness(10,4,10,5) };
     string mode;
-    bool busy, cancelled, closing;
+    bool busy, cancelled, closing, orbPlaced, orbDragging, orbMoved;
+    Point orbGrab;
     Process brain, client;
     SpeechRecognitionEngine voice;
     static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
@@ -46,7 +47,7 @@ class PanelApp {
 
         Label("Status").Text = "●  " + value;
         badge.Text = "●  " + value;
-        if (busy || voice != null) { if (!orb.IsVisible) orb.Show(); }
+        if (busy || voice != null) { if (!orb.IsVisible) ShowOrb(); }
         else orb.Hide();
     }
     void Mode(string selected) {
@@ -306,6 +307,27 @@ class PanelApp {
             }
         }
     }
+    Point CursorDip() {
+        var cursor=Forms.Cursor.Position;
+        var source=PresentationSource.FromVisual(win) ?? PresentationSource.FromVisual(orb);
+        if(source==null || source.CompositionTarget==null) return new Point(cursor.X,cursor.Y);
+        return source.CompositionTarget.TransformFromDevice.Transform(new Point(cursor.X,cursor.Y));
+    }
+    void ShowOrb() {
+        if(!orbPlaced) {
+            orb.Show(); orb.UpdateLayout();
+            var bounds=SystemParameters.WorkArea;
+            var point=CursorDip();
+            orb.Left=Math.Max(bounds.Left,Math.Min(bounds.Right-orb.ActualWidth,point.X+18));
+            orb.Top=Math.Max(bounds.Top,Math.Min(bounds.Bottom-orb.ActualHeight,point.Y+22));
+            orbPlaced=true;
+        } else orb.Show();
+    }
+    void MoveOrb(Point pointer) {
+        var bounds=SystemParameters.WorkArea;
+        orb.Left=Math.Max(bounds.Left,Math.Min(bounds.Right-orb.ActualWidth,pointer.X-orbGrab.X));
+        orb.Top=Math.Max(bounds.Top,Math.Min(bounds.Bottom-orb.ActualHeight,pointer.Y-orbGrab.Y));
+    }
     void Setup(bool test) {
         var logo=BitmapFrame.Create(Resource("logo.png"));
         win.Icon=logo;
@@ -314,18 +336,27 @@ class PanelApp {
         stack.Children.Add(new Image { Source=logo, Width=38, Height=38 });
         stack.Children.Add(new Border { Background=new SolidColorBrush(Color.FromRgb(24,30,42)), CornerRadius=new CornerRadius(12), Child=badge });
         orb.Content=stack;
-        orb.MouseLeftButtonDown+=(s,e)=>Reveal();
-        timer.Tick+=(s,e)=>{
-            if(busy) Label("Clock").Text=watch.Elapsed.ToString(@"m\:ss");
-            if(!orb.IsVisible) return;
-            var cursor=Forms.Cursor.Position;
-            var source=PresentationSource.FromVisual(orb);
-            if(source==null) return;
-            var point=source.CompositionTarget.TransformFromDevice.Transform(new Point(cursor.X,cursor.Y));
-            var bounds=SystemParameters.WorkArea;
-            orb.Left=Math.Min(bounds.Right-orb.ActualWidth,point.X+18);
-            orb.Top=Math.Min(bounds.Bottom-orb.ActualHeight,point.Y+22);
+        orb.MouseLeftButtonDown+=(s,e)=>{
+            orbDragging=true; orbMoved=false;
+            var pointer=CursorDip();
+            orbGrab=new Point(pointer.X-orb.Left,pointer.Y-orb.Top);
+            orb.CaptureMouse();
+            e.Handled=true;
         };
+        orb.MouseMove+=(s,e)=>{
+            if(!orbDragging) return;
+            var pointer=CursorDip();
+            if(Math.Abs(pointer.X-(orb.Left+orbGrab.X))>2 || Math.Abs(pointer.Y-(orb.Top+orbGrab.Y))>2) orbMoved=true;
+            if(orbMoved) MoveOrb(pointer);
+        };
+        orb.MouseLeftButtonUp+=(s,e)=>{
+            if(!orbDragging) return;
+            orbDragging=false; orb.ReleaseMouseCapture(); orbPlaced=true;
+            if(!orbMoved) Reveal();
+            e.Handled=true;
+        };
+        orb.LostMouseCapture+=(s,e)=>{ orbDragging=false; if(orb.IsVisible) orbPlaced=true; };
+        timer.Tick+=(s,e)=>{ if(busy) Label("Clock").Text=watch.Elapsed.ToString(@"m\:ss"); };
         Find<DockPanel>("Header").MouseLeftButtonDown+=(s,e)=>win.DragMove();
         Prompt.TextChanged+=(s,e)=>Label("Hint").Visibility=Prompt.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
         Prompt.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter) Run();};
