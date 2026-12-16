@@ -26,6 +26,8 @@
     <!-- Apps and features: links. No Modify button (there is one feature):
          WixUI_Minimal below sets ARPNOMODIFY itself, and setting it here too
          fails the build (WIX0091, duplicate property). -->
+    <Icon Id="Skyfall.ico" SourceFile="$(sys.SOURCEFILEDIR)Skyfall.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Skyfall.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/Hatim-shah/Skyfall" />
     <Property Id="ARPHELPLINK" Value="https://github.com/Hatim-shah/Skyfall/issues" />
 
@@ -51,6 +53,7 @@
         <Shortcut Id="SkyfallStart"
                   Name="Skyfall"
                   Description="Start the Skyfall brain and give it tasks"
+                  Icon="Skyfall.ico"
                   Target="[INSTALLFOLDER]skyfall.cmd"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\Skyfall" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />

@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
   <title>Skyfall</title>
   <defs>
-    <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#1647e4"/><stop offset=".58" stop-color="#249fff"/><stop offset="1" stop-color="#a2ebff"/>
+    <linearGradient id="rim" x2=".35" y2="1">
+      <stop stop-color="white"/><stop offset=".55" stop-color="#d7ffff"/><stop offset="1" stop-color="#76cfff"/>
     </linearGradient>
-    <linearGradient id="mist" x2=".2" y2="1">
-      <stop stop-color="white"/><stop offset="1" stop-color="#a2d6ff"/>
+    <radialGradient id="cloud" cx=".54" cy=".54" r=".52" fx=".65" fy=".61">
+      <stop stop-color="#007fe9"/><stop offset=".44" stop-color="#29c5f3"/>
+      <stop offset=".8" stop-color="#82e0fa"/><stop offset="1" stop-color="#d6f8ff"/>
+    </radialGradient>
+    <linearGradient id="pointer" x1="0" y1="1" x2=".8" y2="0">
+      <stop stop-color="#1549bb"/><stop offset=".55" stop-color="#007dcb"/><stop offset="1" stop-color="#00bce6"/>
     </linearGradient>
-    <clipPath id="tile"><rect x="12" y="12" width="232" height="232" rx="54"/></clipPath>
+    <path id="shape" d="M79 43C100 2 158 2 179 44C219 45 247 86 231 123C259 162 226 213 185 210C166 250 101 252 78 212C29 215 4 162 27 126C6 90 35 45 79 43Z"/>
   </defs>
-  <g clip-path="url(#tile)">
-    <path fill="url(#sky)" d="M0 0H256V256H0Z"/>
-    <path fill="#fff" opacity=".42" d="M0 92Q40 80 54 126Q89 119 101 161L141 177Q150 126 187 130Q197 76 256 70V256H0Z"/>
-    <path fill="url(#mist)" d="M0 116Q37 110 44 151Q83 138 96 180Q134 177 142 220L160 185Q163 145 205 146Q218 110 256 115V256H0Z"/>
-    <path fill="url(#mist)" d="M0 177Q43 160 64 203Q110 188 129 230Q146 200 176 204Q191 163 229 177L256 162V256H0Z"/>
-    <path fill="#1049cc" opacity=".55" d="M77 65L184 133L139 141L116 181Z" stroke="#1049cc" stroke-width="12" stroke-linejoin="round"/>
-    <path fill="white" stroke="white" stroke-width="11" stroke-linejoin="round" d="M75 55L182 123L137 131L114 171Z"/>
-  </g>
+  <use href="#shape" fill="#449de1" transform="translate(0 5)" stroke="#449de1" stroke-width="9"/>
+  <use href="#shape" fill="url(#cloud)" stroke="url(#rim)" stroke-width="10"/>
+  <path id="arrow" d="M88 106Q83 83 106 89L174 111Q196 119 175 132L149 146L135 173Q123 195 114 173Z" fill="#0067c7" opacity=".45" transform="translate(0 5)"/>
+  <path d="M88 106Q83 83 106 89L174 111Q196 119 175 132L149 146L135 173Q123 195 114 173Z" fill="url(#pointer)"/>
 </svg>

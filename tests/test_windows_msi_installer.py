@@ -139,7 +139,16 @@ def test_skyfall_wxs_defines_nothing_wixui_minimal_defines():
     # SetProperty is a custom action named Set<Id>; the property it sets is not defined.
     clashes = {kind: ours[kind] & WIXUI_MINIMAL_502[kind] for kind in ours}
     assert not any(clashes.values()), clashes
-    assert ours["Property"] == {"ARPURLINFOABOUT", "ARPHELPLINK"}, "the check sees our properties"
+    assert ours["Property"] == {"ARPURLINFOABOUT", "ARPHELPLINK", "ARPPRODUCTICON"}, "the check sees our properties"
+
+
+def test_start_menu_and_installed_apps_share_the_icon():
+    root = wxs()
+    icon = root.find(f".//{W}Icon")
+    assert icon.get("Id") == "Skyfall.ico"
+    assert root.find(f".//{W}Shortcut[@Id='SkyfallStart']").get("Icon") == icon.get("Id")
+    assert root.find(f".//{W}Property[@Id='ARPPRODUCTICON']").get("Value") == icon.get("Id")
+    assert (PKG / "Skyfall.ico").read_bytes().startswith(bytes.fromhex("00000100"))
 
 
 def test_the_build_pins_the_ui_extension_and_passes_the_license():
