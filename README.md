@@ -7,7 +7,14 @@ Skyfall lets you control your computer by voice or text. On macOS, hold **Contro
 
 ## Windows preview
 
-Launch **Skyfall** from Start. Type **open Chrome** and press Enter, or press **Ctrl + Space** to dictate. Local app launches work without a key. For screen tasks, choose a target app and configure a model in Settings. [Windows setup and controls](clients/windows/README.md)
+Launch **Skyfall** from Start. Type **open Chrome** and press Enter, or press **Ctrl + Space** to dictate. Local app launches work without a key.
+
+**Use a subscription instead of an API key.** Open Settings (the gear):
+
+- **Connect ChatGPT** signs in with the Codex CLI you already have (`codex login`: ChatGPT Plus, Pro or Business). Set Planner model to `chatgpt:` and leave the key empty. Plans with the full screen context.
+- **Connect Gemini** opens the Gemini CLI sign-in (`gemini`: Google AI Pro, Ultra or free). Set Planner model to `gemini-plan:` and leave the key empty. Text only: screenshots are not sent.
+
+Skyfall runs that CLI locked down, on a trimmed environment without your API keys, and never reads its credentials. `skyfall doctor` shows each CLI's path and sign-in state. [Windows setup and controls](clients/windows/README.md)
 
 ## macOS quick start
 

@@ -125,6 +125,56 @@ class PanelApp {
         }
         throw new FileNotFoundException("I couldn’t find that browser. Check that it’s installed.");
     }
+    const string PlanSpec=@"^(chatgpt|codex|gemini-plan|gemini-cli)(:[a-zA-Z0-9._/+-]+)?$";
+    static bool IsPlan(string vendor) { return vendor=="chatgpt"||vendor=="codex"||vendor=="gemini-plan"||vendor=="gemini-cli"; }
+    sealed class ModeOption {
+        public readonly string Label, Vendor, DefaultModel, KeyAccount, Hint;
+        public ModeOption(string label,string vendor,string model,string key,string hint) {
+            Label=label; Vendor=vendor; DefaultModel=model; KeyAccount=key; Hint=hint;
+        }
+    }
+    // The same provider menu as the app: API key providers, local Ollama, the
+    // subscription plans (no API key) and the scripted Demo model.
+    static readonly ModeOption[] Providers = {
+        new ModeOption("OpenRouter · API key","openrouter","google/gemini-3.1-flash-lite","OPENROUTER_API_KEY","One key for many models: openrouter.ai/keys"),
+        new ModeOption("OpenAI · API key","openai","gpt-6-luna","OPENAI_API_KEY","platform.openai.com/api-keys"),
+        new ModeOption("Anthropic · API key","anthropic","claude-haiku-5-5","ANTHROPIC_API_KEY","console.anthropic.com/settings/keys"),
+        new ModeOption("Gemini · API key","gemini","gemini-3.1-flash-lite","GEMINI_API_KEY","aistudio.google.com/apikey"),
+        new ModeOption("DeepSeek · API key","deepseek","deepseek-flash","DEEPSEEK_API_KEY","platform.deepseek.com/api_keys"),
+        new ModeOption("Local · Ollama, no key","ollama","qwen2.5vl:7b",null,"Runs on this PC with Ollama, no key needed"),
+        new ModeOption("ChatGPT plan · subscription, no key","chatgpt","default",null,"Uses your own Codex CLI (codex login), no API key"),
+        new ModeOption("Gemini plan · subscription, no key","gemini-plan","default",null,"Uses your own Gemini CLI (gemini), no API key"),
+        new ModeOption("Demo · scripted, offline","fake","demo",null,"A scripted model for a first look: no key, no network"),
+    };
+    ModeOption SelectedMode() {
+        int i=Find<ComboBox>("Provider").SelectedIndex;
+        return Providers[i<0?0:i];
+    }
+    string PlannerSpec() {
+        var choice=SelectedMode();
+        var model=Find<TextBox>("Model").Text.Trim();
+        if(IsPlan(choice.Vendor)) return choice.Vendor+":"+((model.Length==0 || model=="default")?"":model);
+        return choice.Vendor+":"+(model.Length==0?choice.DefaultModel:model);
+    }
+    void ModeChanged() {
+        var choice=SelectedMode();
+        Find<TextBox>("Model").Text=choice.DefaultModel;
+        Find<StackPanel>("KeySection").Visibility=choice.KeyAccount==null?Visibility.Collapsed:Visibility.Visible;
+        Label("ProviderHint").Text=choice.Hint+(choice.KeyAccount==null?"":" Key stays in memory until you quit; leave it blank to use your environment.");
+    }
+    void Connect(string command, string name, string package) {
+        try {
+            // The vendor's own sign-in, in a console window that stays open so the
+            // user can finish the browser step. Skyfall never sees the credentials.
+            Process.Start(new ProcessStartInfo("cmd.exe","/k "+command) {
+                UseShellExecute=true, WorkingDirectory=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) });
+            Label("Steps").Text="Sign in to "+name+" in the window that opened, then choose "+name+
+                " plan in Provider and press Enter.";
+            State("Ready");
+        } catch(Exception ex) {
+            Label("Steps").Text="Could not open the "+name+" sign-in. Install it first ("+package+"). "+ex.Message;
+        }
+    }
     static ProcessStartInfo Hidden(string path,string args) {
         return new ProcessStartInfo(Path.Combine(Root,path),args) {
             UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -158,14 +208,15 @@ class PanelApp {
         var target=Find<ComboBox>("Target").SelectedItem as string;
         if(String.IsNullOrEmpty(target) || target==NoTarget)
             throw new Exception("Select the app you want me to work in, then press Enter again.");
-        var model=Find<TextBox>("Model").Text.Trim();
-        if(!Regex.IsMatch(model,@"^(openai|openrouter|anthropic|gemini|ollama):[a-zA-Z0-9._/:+-]+$"))
+        var choice=SelectedMode();
+        var model=PlannerSpec();
+        bool plain=Regex.IsMatch(model,@"^(openai|openrouter|anthropic|gemini|deepseek|ollama|fake):[a-zA-Z0-9._/:+-]+$");
+        if(!plain && !Regex.IsMatch(model,PlanSpec))
             throw new Exception("Check the provider and model in Settings.");
-        string vendor=model.Split(':')[0], key=Find<PasswordBox>("Secret").Password;
-        string variable=vendor.ToUpperInvariant()+"_API_KEY";
-        if(vendor!="ollama" && key.Length==0 && String.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable))) {
+        string variable=choice.KeyAccount ?? "", key=Find<PasswordBox>("Secret").Password;
+        if(choice.KeyAccount!=null && key.Length==0 && String.IsNullOrEmpty(Environment.GetEnvironmentVariable(variable))) {
             Find<StackPanel>("Options").Visibility=Visibility.Visible;
-            throw new Exception("Enter a key in Settings or choose a local Ollama model. Press Enter to retry.");
+            throw new Exception("Enter a key, choose a local or Demo model, or connect your ChatGPT or Gemini plan. Press Enter to retry.");
         }
         if(MessageBox.Show(win,"Share windows and accessibility text from "+target+" with "+model+" for this request? "+
             (mode=="Live" ? "Background mode can click and type. " : "No input will be posted. ")+
@@ -176,7 +227,7 @@ class PanelApp {
         var portFinder=new TcpListener(IPAddress.Loopback,0);
         portFinder.Start(); int port=((IPEndPoint)portFinder.LocalEndpoint).Port; portFinder.Stop();
         var psi=Hidden(@"brain\python\python.exe","-I -B -m skyfall.cli serve --decider local --port "+port+" --provider "+model);
-        if(key.Length>0 && vendor!="ollama") psi.EnvironmentVariables[variable]=key;
+        if(choice.KeyAccount!=null && key.Length>0) psi.EnvironmentVariables[variable]=key;
         State("Starting"); Log("Starting the local brain");
         brain=Process.Start(psi);
         brain.BeginOutputReadLine(); brain.BeginErrorReadLine();
@@ -287,7 +338,14 @@ class PanelApp {
             var panel=Find<StackPanel>("Options");
             panel.Visibility=panel.IsVisible?Visibility.Collapsed:Visibility.Visible;
         };
+        B("ConnectChatGPT").Click+=(s,e)=>Connect("codex login","ChatGPT","npm install -g @openai/codex");
+        B("ConnectGemini").Click+=(s,e)=>Connect("gemini","Gemini","npm install -g @google/gemini-cli");
+        var provider=Find<ComboBox>("Provider");
+        foreach(var option in Providers) provider.Items.Add(option.Label);
+        provider.SelectedIndex=0;
+        provider.SelectionChanged+=(s,e)=>{ if(provider.SelectedIndex>=0) ModeChanged(); };
         Find<TextBox>("Model").TextChanged+=(s,e)=>Find<PasswordBox>("Secret").Clear();
+        ModeChanged();
         foreach(string name in new[]{"Preview","Live","Guide"}) B(name).Click+=(s,e)=>Mode(name);
         Mode("Live");
         RefreshTargets();
@@ -320,12 +378,35 @@ class PanelApp {
     void Check(string file) {
         if(Local("open notepad")==null || Local("open chrome & calc")!=null || Local("Open Notepad.")==null)
             throw new Exception("Local routing failed");
+        if(!IsPlan("chatgpt") || !IsPlan("gemini-plan") || !IsPlan("codex") || IsPlan("openai") ||
+           !Regex.IsMatch("chatgpt:gpt-5.1",PlanSpec) || !Regex.IsMatch("gemini-plan:gemini-3-pro",PlanSpec))
+            throw new Exception("Subscription routing failed");
+        var provider=Find<ComboBox>("Provider");
+        if(provider.Items.Count!=Providers.Length || PlannerSpec()!="openrouter:google/gemini-3.1-flash-lite" ||
+           Find<StackPanel>("KeySection").Visibility!=Visibility.Visible)
+            throw new Exception("Provider menu failed");
+        provider.SelectedIndex=6;
+        if(PlannerSpec()!="chatgpt:" || Find<StackPanel>("KeySection").Visibility!=Visibility.Collapsed)
+            throw new Exception("ChatGPT plan mode failed");
+        provider.SelectedIndex=7;
+        if(PlannerSpec()!="gemini-plan:" || Find<StackPanel>("KeySection").Visibility!=Visibility.Collapsed)
+            throw new Exception("Gemini plan mode failed");
+        provider.SelectedIndex=8;
+        if(PlannerSpec()!="fake:demo" || Find<StackPanel>("KeySection").Visibility!=Visibility.Collapsed)
+            throw new Exception("Demo mode failed");
+        provider.SelectedIndex=5;
+        if(PlannerSpec()!="ollama:qwen2.5vl:7b" || Find<StackPanel>("KeySection").Visibility!=Visibility.Collapsed)
+            throw new Exception("Local mode failed");
+        provider.SelectedIndex=0;
+        if(PlannerSpec()!="openrouter:google/gemini-3.1-flash-lite" || Find<StackPanel>("KeySection").Visibility!=Visibility.Visible)
+            throw new Exception("Provider reset failed");
         Mode("Preview"); Prompt.Text="open Notepad"; Run();
         if(!Label("Steps").Text.Contains("Nothing was opened")) throw new Exception("Preview failed");
         Mode("Guide"); Prompt.Text="open Notepad"; Run();
         if(!Label("Steps").Text.Contains("Windows key")) throw new Exception("Guide failed");
         Mode("Live"); Label("TaskTitle").Text="What can I help with?";
         Label("Steps").Text="Try “open Chrome” or “open Notepad”.\nPress Ctrl + Space to dictate a request.";
+        Find<StackPanel>("Options").Visibility=Visibility.Visible;
         State("Ready");
         win.Measure(new Size(438,900)); win.Arrange(new Rect(win.DesiredSize)); win.UpdateLayout();
         var visual=(FrameworkElement)win.Content;

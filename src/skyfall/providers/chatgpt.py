@@ -41,12 +41,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections import deque
-from glob import glob
 from pathlib import Path
 from typing import Any, AsyncIterator, Callable, Sequence
 
 from .. import __version__
+from . import agent_cli as _cli
 from .base import Delta, Frame, Message, ProviderError, StreamTiming, ToolSpec
 
 TOOL_NAME = "skyfall_commands"
@@ -127,30 +128,21 @@ INSTALL_HINT = (
 
 
 # ------------------------------------------------------------------ finding the CLI
-# Groups whose members can already act as root (macOS): a folder they may write
-# to is as trusted as a root-owned one. Homebrew's /opt/homebrew/bin is admin-writable.
-_TRUSTED_GIDS = {0, 80}  # wheel, admin
-_SYSTEM_PATH = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+_TRUSTED_GIDS = _cli.TRUSTED_GIDS  # macOS wheel and admin: may already act as root
+_SYSTEM_PATH = _cli.SYSTEM_PATH
 
 
 def _candidate_dirs(home: Path) -> list[str]:
     """Where `codex` usually lives. Searched before PATH, so an earlier PATH
     folder cannot shadow a normal install."""
-    dirs = [
-        str(home / ".local/bin"),
-        "/opt/homebrew/bin",
-        "/usr/local/bin",
-        str(home / ".npm-global/bin"),
-        str(home / ".bun/bin"),
-        str(home / ".volta/bin"),
-        str(home / ".cargo/bin"),
-    ]
-    dirs += sorted(glob(str(home / ".nvm/versions/node/*/bin")), reverse=True)
-    return dirs
+    return _cli.candidate_dirs(home)
 
 
 def ownership_issue() -> str | None:
-    """Windows needs a native ownership check before we can trust a CLI."""
+    """POSIX needs getuid to read file owners. Windows reads the file's DACL
+    instead (agent_cli.windows_safe_owner), so it has no such gap."""
+    if _cli.is_windows():
+        return None
     if not hasattr(os, "getuid"):
         return (
             "Skyfall could not find a trusted Codex CLI because file ownership checks "
@@ -160,7 +152,10 @@ def ownership_issue() -> str | None:
 
 
 def _safe_owner(path: Path) -> bool:
-    """Owned by root or this user, not writable by others (or by a group that is not wheel/admin)."""
+    """Owned by root or this user, not writable by others (or by a group that is not wheel/admin).
+    On Windows: the file's DACL gives write or delete rights to nobody else."""
+    if _cli.is_windows():
+        return _cli.windows_safe_owner(path)
     if ownership_issue():
         return False
     try:
@@ -172,36 +167,17 @@ def _safe_owner(path: Path) -> bool:
     return not (st.st_mode & 0o020) or st.st_gid in _TRUSTED_GIDS
 
 
-def trusted_executable(path: str | Path) -> str | None:
+def trusted_executable(path: str | Path, owner: Callable[[Path], bool] | None = None) -> str | None:
     """`path` itself (absolute, unresolved) when it is an executable file that
     nobody but root, admins or this user can replace: the file, its folder,
-    and the file and folder a symlink points to. Else None."""
-    p = Path(path)
-    if not p.is_absolute():
-        return None
-    try:
-        real = p.resolve(strict=True)
-    except (OSError, RuntimeError):
-        return None
-    if not real.is_file() or not os.access(real, os.X_OK):
-        return None
-    if all(_safe_owner(x) for x in {p.parent, real, real.parent}):
-        return str(p)
-    return None
+    and the file and folder a symlink points to. On Windows an executable is
+    .exe, .cmd, .bat or .com. Else None."""
+    return _cli.trusted_executable(path, owner or _safe_owner)
 
 
 def _path_dirs(env: dict[str, str]) -> list[str]:
     """PATH folders that may be searched: absolute only, never empty, relative or the current folder."""
-    try:
-        cwd = os.path.realpath(os.getcwd())
-    except OSError:
-        cwd = None
-    out = []
-    for entry in env.get("PATH", "").split(os.pathsep):
-        if not entry or not os.path.isabs(entry) or os.path.realpath(entry) == cwd:
-            continue
-        out.append(entry)
-    return out
+    return _cli.path_dirs(env)
 
 
 def find_codex(config: Any = None, env: dict[str, str] | None = None, home: Path | None = None) -> str | None:
@@ -213,77 +189,42 @@ def find_codex(config: Any = None, env: dict[str, str] | None = None, home: Path
     current-folder entries are skipped). Every candidate must pass
     `trusted_executable`. Callers keep the returned path and use it for every
     Codex command they run."""
-    if ownership_issue():
-        return None
     env = os.environ if env is None else env
     explicit = (getattr(config, "codex_bin", "") or env.get("SKYFALL_CODEX_BIN") or "").strip()
-    if explicit:
-        p = os.path.expanduser(explicit)
-        return trusted_executable(p) if os.path.isabs(p) else None
-    seen: set[str] = set()
-    for folder in [*_candidate_dirs(home or Path.home()), *_path_dirs(env)]:
-        if folder in seen or not _safe_owner(Path(folder)):
-            continue
-        seen.add(folder)
-        found = trusted_executable(os.path.join(folder, "codex"))
-        if found:
-            return found
-    return None
+    return _cli.find(
+        "codex",
+        explicit=explicit,
+        env=env,
+        home=home,
+        dirs=lambda h, _env: _candidate_dirs(h),
+        path_folders=_path_dirs,
+        owner=_safe_owner,
+        trusted=trusted_executable,
+    )
 
 
-# Environment the Codex CLI gets: what it needs to run and reach the network,
-# never the brain's API keys (OPENAI_API_KEY and friends) or anything else.
-_ENV_KEEP = {
-    "HOME",
-    "USER",
-    "LOGNAME",
-    "SHELL",
-    "TMPDIR",
-    "LANG",
-    "TERM",
-    "CODEX_HOME",
-    "SSL_CERT_FILE",
-    "SSL_CERT_DIR",
-    "HTTPS_PROXY",
-    "HTTP_PROXY",
-    "NO_PROXY",
-    "ALL_PROXY",
-    "https_proxy",
-    "http_proxy",
-    "no_proxy",
-    "all_proxy",
-    "__CF_USER_TEXT_ENCODING",
-}
+_ENV_KEEP = _cli.ENV_KEEP
 
 
 def child_env(codex: str, env: dict[str, str] | None = None, home: Path | None = None) -> dict[str, str]:
     """A trimmed environment for Codex. PATH holds only trusted folders: where
     `codex` was found, where it really lives (an npm install runs
     `#!/usr/bin/env node`), the usual install folders and the system ones."""
-    env = os.environ if env is None else env
-    out = {k: v for k, v in env.items() if k in _ENV_KEEP or k.startswith("LC_")}
-    folders = [
-        os.path.dirname(codex),
-        os.path.dirname(os.path.realpath(codex)),
-        *_candidate_dirs(home or Path.home()),
-        *_SYSTEM_PATH,
-    ]
-    path: list[str] = []
-    for f in folders:
-        if f not in path and os.path.isdir(f) and _safe_owner(Path(f)):
-            path.append(f)
-    out["PATH"] = os.pathsep.join(path)
-    return out
+    return _cli.child_env(codex, env, home, dirs=lambda h, _env: _candidate_dirs(h), owner=_safe_owner)
 
 
 def _run(argv: list[str], timeout: float = 15) -> subprocess.CompletedProcess | None:
     """Run a Codex CLI command: trimmed environment, home folder as the working
-    folder (no project config from wherever the brain was started)."""
+    folder (no project config from wherever the brain was started). Output is
+    read as UTF-8 on every platform (Windows consoles default to a code page
+    that cannot hold every byte the CLI prints)."""
     try:
         return subprocess.run(
             argv,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             stdin=subprocess.DEVNULL,
             env=child_env(argv[0]),
@@ -427,13 +368,27 @@ class Transport:
 _LIVE_PIDS: set[int] = set()
 
 
+def stop_process_tree(pid: int) -> None:
+    """Stop a CLI and the children it started. An npm shim on Windows is
+    cmd.exe running node; killing cmd.exe alone leaves node behind."""
+    try:
+        if sys.platform == "win32":
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T", "/F"],
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                timeout=10,
+            )
+        else:
+            os.kill(pid, 15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 @atexit.register
 def _kill_leftovers() -> None:
     for pid in list(_LIVE_PIDS):
-        try:
-            os.kill(pid, 15)
-        except OSError:
-            pass
+        stop_process_tree(pid)
 
 
 class ProcessTransport(Transport):
@@ -507,9 +462,14 @@ class ProcessTransport(Transport):
                     await p.wait()
             except (TimeoutError, ProcessLookupError, OSError):
                 try:
-                    p.kill()
-                    await p.wait()
-                except ProcessLookupError:
+                    if sys.platform == "win32":
+                        stop_process_tree(p.pid)
+                        async with asyncio.timeout(3):
+                            await p.wait()
+                    else:
+                        p.kill()
+                        await p.wait()
+                except (TimeoutError, ProcessLookupError, OSError):
                     pass
         _LIVE_PIDS.discard(p.pid)
         if self._err_task:

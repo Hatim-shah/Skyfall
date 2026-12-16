@@ -75,6 +75,8 @@ def _key_vendor(spec: str) -> str | None:
         "whisper-local",
         "chatgpt",
         "codex",
+        "gemini-plan",
+        "gemini-cli",
         "parakeet",
         "canary",
         "whisper",
@@ -588,6 +590,31 @@ def chatgpt_plan_check(cfg: Config, find=None, status=None) -> tuple[str, str | 
     return line, fix
 
 
+def gemini_plan_check(cfg: Config, find=None) -> tuple[str, str | None]:
+    """(status line, fix or None) for "Use my Google plan". Only looks for the
+    CLI and reports its path: no token, no credential file, nothing sent."""
+    from .providers import gemini_plan
+
+    exe = (find or gemini_plan.find_gemini)(cfg)
+    selected = split_spec(cfg.provider)[0] in ("gemini-plan", "gemini-cli")
+    if not exe:
+        if gemini_plan._cli.ownership_issue():
+            line = "Gemini CLI lookup skipped (file ownership checks unavailable on this platform)"
+            fix = "Skyfall cannot verify Gemini CLI file ownership. Choose another provider."
+            return line, fix if selected else None
+        return (
+            "Gemini CLI not found (optional: lets Skyfall use your Google plan, provider gemini-plan:)",
+            gemini_plan.INSTALL_HINT if selected else None,
+        )
+    line = f"Gemini CLI at {exe}" + (
+        "; selected, sign-in state unknown" if selected else "; use it with --provider gemini-plan:"
+    )
+    fix = None
+    if selected:
+        fix = f"Run `gemini` once in a terminal and sign in with Google, or the first request will ask you to. {gemini_plan.SIGN_IN_HINT}"
+    return line, fix
+
+
 def agent_accounts_check(detect=None) -> list[str]:
     """`codex login status`, `claude auth status` and `agy login --status`, at
     once, each with a deadline; categories only, no credential file opened."""
@@ -669,6 +696,8 @@ def cmd_doctor(args) -> int:
     print(f"Voice (speech-to-text): {voice_line}")
     plan_line, plan_fix = chatgpt_plan_check(cfg)
     print(f"ChatGPT plan: {plan_line}")
+    gemini_line, gemini_fix = gemini_plan_check(cfg)
+    print(f"Google plan: {gemini_line}")
     print("Agent CLIs signed in on this Mac (their own status command only):")
     for line in agent_accounts_check():
         print(f"  {line}")
@@ -685,6 +714,8 @@ def cmd_doctor(args) -> int:
         fixes.append(voice_fix)
     if plan_fix:
         fixes.append(plan_fix)
+    if gemini_fix:
+        fixes.append(gemini_fix)
     for note in doctor_notes(cfg):
         print(f"\nNote: {note}")
     if not fixes:

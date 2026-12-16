@@ -28,11 +28,61 @@
     <TextBlock Name="Status" Foreground="#8BCEFF" FontSize="13" VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,6,0">●  Ready</TextBlock>
    </DockPanel>
    <StackPanel Name="Options" Visibility="Collapsed" Margin="0,0,0,14">
-    <TextBlock Margin="0,0,0,5">Planner model</TextBlock>
-    <TextBox Name="Model" Text="openrouter:google/gemini-3.1-flash-lite" Padding="6"/>
-    <TextBlock Margin="0,9,0,5">API key · held in memory until you quit</TextBlock>
-    <PasswordBox Name="Secret" Padding="6"/>
-    <TextBlock Foreground="#AFB9CA" FontSize="13" Margin="0,8">Use openai:, gemini:, anthropic:, openrouter: or ollama: followed by a model ID. Leave the key blank to use your environment.</TextBlock>
+    <TextBlock Margin="0,0,0,5">Provider · auth mode</TextBlock>
+    <ComboBox Name="Provider" FontSize="13" Padding="7,4" Foreground="#D4DEED" ToolTip="Choose an API key provider, your subscription plan, or a local model">
+     <ComboBox.Template>
+      <ControlTemplate TargetType="ComboBox">
+       <Grid>
+        <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+         <ToggleButton.Template>
+          <ControlTemplate TargetType="ToggleButton">
+           <Border Background="#15191F" BorderThickness="1" BorderBrush="#364050" CornerRadius="8" Padding="9,5">
+            <DockPanel>
+             <TextBlock DockPanel.Dock="Right" Foreground="#84C7FF">⌄</TextBlock>
+             <TextBlock Foreground="#CCD9EB" Text="{Binding SelectedItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+            </DockPanel>
+           </Border>
+          </ControlTemplate>
+         </ToggleButton.Template>
+        </ToggleButton>
+        <Popup Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" IsOpen="{TemplateBinding IsDropDownOpen}">
+         <Border Background="#222832" MinWidth="360" Padding="5" CornerRadius="8">
+          <ScrollViewer MaxHeight="240"><ItemsPresenter/></ScrollViewer>
+         </Border>
+        </Popup>
+       </Grid>
+      </ControlTemplate>
+     </ComboBox.Template>
+     <ComboBox.ItemContainerStyle>
+      <Style TargetType="ComboBoxItem">
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+        <Border Name="Item" Background="Transparent" Padding="8,5" CornerRadius="5">
+         <ContentPresenter TextElement.Foreground="#EDF4FF"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#30527A"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+     </ComboBox.ItemContainerStyle>
+    </ComboBox>
+    <TextBlock Margin="0,9,0,5">Model</TextBlock>
+    <TextBox Name="Model" Text="google/gemini-3.1-flash-lite" Padding="6"/>
+    <StackPanel Name="KeySection">
+     <TextBlock Margin="0,9,0,5">API key · held in memory until you quit</TextBlock>
+     <PasswordBox Name="Secret" Padding="6"/>
+    </StackPanel>
+    <TextBlock Name="ProviderHint" Foreground="#AFB9CA" FontSize="13" Margin="0,8">One key for many models: openrouter.ai/keys. Leave the key blank to use your environment.</TextBlock>
+    <Border Background="#15191F" CornerRadius="9" Padding="10" Margin="0,0,0,10">
+     <StackPanel>
+      <TextBlock FontWeight="SemiBold">Subscription plans · no API key</TextBlock>
+      <TextBlock Foreground="#AFB9CA" FontSize="13" Margin="0,4,0,8">Pick ChatGPT plan or Gemini plan above. Sign in once with the tool you already have: Skyfall runs it locked down and never reads its credentials.</TextBlock>
+      <UniformGrid Rows="1">
+       <Button Name="ConnectChatGPT" Content="Connect ChatGPT" Background="#1E3A5F" Margin="0,0,4,0" ToolTip="Runs codex login: ChatGPT Plus, Pro or Business"/>
+       <Button Name="ConnectGemini" Content="Connect Gemini" Background="#1E3A5F" Margin="4,0,0,0" ToolTip="Runs gemini once: Google AI Pro or Ultra"/>
+      </UniformGrid>
+     </StackPanel>
+    </Border>
     <Button Name="Quit" HorizontalAlignment="Right" Background="#353B47" Content="Quit Skyfall"/>
    </StackPanel>
    <Border CornerRadius="13" Background="#12151B" BorderBrush="#343A46" BorderThickness="1" Padding="6">

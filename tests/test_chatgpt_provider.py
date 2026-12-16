@@ -31,9 +31,10 @@ from skyfall.types import Frame
 STUB = Path(__file__).with_name("codex_stub.py")
 MSGS = [Message("system", "SYSTEM PROMPT"), Message("user", "Task: open a new Safari tab")]
 FRAME = Frame(b"\xff\xd8jpeg", 64, 40, 0.0)
-# Trusting a Codex rests on POSIX owners and mode bits; on Windows none is
-# trusted (test_doctor_without_posix_ownership_checks), and the stub runs by shebang.
-posix_only = pytest.mark.skipif(sys.platform == "win32", reason="no Codex is trusted on Windows yet")
+# These tests run the Codex stub through a POSIX shebang script with POSIX
+# owner and mode bits. Windows trust is covered by the DACL tests below, and
+# the real CLI is exercised there through `codex.cmd`.
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="POSIX shebang stub and mode bits")
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +52,7 @@ def codex(tmp_path, monkeypatch):
     Codex a trimmed environment, so the stub's settings travel in a file the
     wrapper loads, not in environment variables."""
     if sys.platform == "win32":
-        pytest.skip("no Codex is trusted on Windows yet")
+        pytest.skip("the stub runs through a POSIX shebang script; see the Windows DACL tests")
     exe = tmp_path / "bin" / "codex"
     exe.parent.mkdir()
     settings = tmp_path / "stub-settings.json"
@@ -119,7 +120,10 @@ def unexpected_status(_):
 
 
 def test_doctor_without_posix_ownership_checks(tmp_path, monkeypatch):
-    """Windows has no getuid. Neither discovery nor an explicit path can establish trust."""
+    """On POSIX without getuid neither discovery nor an explicit path can establish trust.
+    Windows reads the file's DACL instead (test_windows_trust_reads_the_file_dacl)."""
+    if sys.platform == "win32":
+        pytest.skip("Windows proves trust from the file's DACL, not from getuid")
     exe = make_exe(tmp_path / "bin/codex")
     monkeypatch.delattr(os, "getuid", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -139,6 +143,49 @@ def test_doctor_without_posix_ownership_checks(tmp_path, monkeypatch):
     assert chatgpt_plan_check(Config(provider="chatgpt:"), status=unexpected_status) == (line, fix)
     with pytest.raises(ProviderError, match="ownership"):
         collect(get_provider("codex:", cfg))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows reads the file's DACL to trust a CLI")
+def test_windows_trust_reads_the_file_dacl(tmp_path, monkeypatch):
+    """A CLI in a folder only this user (and the system) can write to is trusted;
+    one somebody else can modify is refused, even on an explicit path."""
+    import subprocess
+
+    private = Path(os.environ["LOCALAPPDATA"]) / f"skyfall-test-{os.getpid()}"
+    private.mkdir(parents=True, exist_ok=True)
+    exe = private / "codex.cmd"
+    exe.write_text("@echo off\r\necho Logged in using ChatGPT\r\n", encoding="utf-8")
+    monkeypatch.setattr(chatgpt, "_candidate_dirs", lambda home: [])
+    monkeypatch.delenv("SKYFALL_CODEX_BIN", raising=False)
+    try:
+        assert chatgpt.trusted_executable(exe) == str(exe)
+        assert chatgpt.find_codex(None, env={"PATH": str(private)}, home=tmp_path) == str(exe)
+        assert chatgpt.find_codex(SimpleNamespace(codex_bin=str(exe)), env={}, home=tmp_path) == str(exe)
+        # A folder somebody else can modify makes the CLI replaceable: refused.
+        subprocess.run(["icacls", str(private), "/grant", "*S-1-1-0:(OI)(CI)M"], capture_output=True, check=True)
+        assert chatgpt.trusted_executable(exe) is None
+        assert chatgpt.find_codex(None, env={"PATH": str(private)}, home=tmp_path) is None
+        assert chatgpt.find_codex(SimpleNamespace(codex_bin=str(exe)), env={}, home=tmp_path) is None
+    finally:
+        subprocess.run(["icacls", str(private), "/reset"], capture_output=True)
+        for f in private.glob("*"):
+            f.unlink(missing_ok=True)
+        private.rmdir()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows environment blocks are not POSIX HOME/PATH")
+def test_windows_child_env_keeps_the_profile_and_trusted_path_only(monkeypatch):
+    exe = Path(os.environ["APPDATA"]) / "npm" / "codex.cmd"
+    if not exe.is_file():
+        pytest.skip("needs an npm-installed Codex CLI")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-for-codex-0000")
+    env = chatgpt.child_env(str(exe))
+    assert "OPENAI_API_KEY" not in env
+    assert env["USERPROFILE"] == os.environ["USERPROFILE"]
+    folders = env["PATH"].split(os.pathsep)
+    assert str(exe.parent) in folders
+    assert all(os.path.isabs(f) for f in folders)
+    assert not any(os.path.normcase(f) == os.path.normcase(os.environ.get("TEMP", "")) for f in folders)
 
 
 @posix_only
